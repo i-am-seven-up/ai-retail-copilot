@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+@theme {
+  /* Surfaces & borders */
+  --color-canvas: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-subtle: #F1F5F9;
+  --color-border: #CBD5E1;
+
+  /* Text */
+  --color-ink: #1E293B;
+  --color-ink-muted: #475569;
+  --color-unknown: #64748B;
+
+  /* Brand */
+  --color-sidebar: #0F2A52;
+  --color-brand: #1A478A;
+  --color-brand-muted: #4A658A;
+  --color-brand-tint: #EBF1FA;
+  --color-brand-faint: #F5F8FD;
+  --color-source-tile: #16386B;
+
+  /* AI / Accent */
+  --color-accent: #B45309;
+
+  /* Warning */
+  --color-warn-ink: #92400E;
+  --color-warn: #F59E0B;
+  --color-warn-bar: #A68653;
+  --color-warn-bg: #FEF9E7;
+
+  /* Danger */
+  --color-danger-ink: #7F1D1D;
+  --color-danger: #B91C1C;
+  --color-danger-muted: #9E5A5A;
+  --color-danger-bg: #FEF2F2;
+
+  /* Fonts */
+  --font-heading: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+
+  /* Radii */
+  --radius-base: 8px;
+  --radius-card: 12px;
+  --radius-menu: 10px;
+  --radius-badge: 6px;
+  --radius-chip: 22px;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    margin: 0;
+    padding: 0;
+  }
+
+  [data-font-scale="large"] {
+    font-size: 16px;
+  }
+
+  [data-font-scale="xlarge"] {
+    font-size: 18px;
+  }
+
+  [data-contrast="high"] {
+    --color-border: #64748B;
+    --color-ink-muted: #1E293B;
+    --color-unknown: #334155;
+  }
+}
+
+.text-kpi {
+  font-family: var(--font-heading);
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.text-h1 {
+  font-family: var(--font-heading);
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.text-h2 {
+  font-family: var(--font-heading);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.text-h3 {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.text-body-lg {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 25px;
+  font-weight: 400;
+}
+
+.text-ui {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 400;
+}
+
+.text-label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
