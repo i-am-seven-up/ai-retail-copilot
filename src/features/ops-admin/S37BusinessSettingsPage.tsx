@@ -22,14 +22,28 @@ export function S37BusinessSettingsPage() {
   const settings = selectActiveBusinessSettings(state);
   const updateBusinessThreshold = useDemo((s) => s.updateBusinessThreshold);
 
+  const effectiveLowStockDays = Number.isFinite(settings.lowStockThresholdDays)
+    ? settings.lowStockThresholdDays
+    : workspace.id === 'ws-binh-an'
+      ? 3
+      : 7;
+  const effectiveSlowStockDays = Number.isFinite(settings.slowStockThresholdDays)
+    ? settings.slowStockThresholdDays
+    : 45;
+  const effectiveMinProfitMarginPct = Number.isFinite(settings.minProfitMarginPct)
+    ? settings.minProfitMarginPct
+    : workspace.id === 'ws-binh-an'
+      ? 12
+      : 15;
+
   const [thresholdText, setThresholdText] = useState(
-    String(settings.lowStockThresholdDays)
+    String(effectiveLowStockDays)
   );
   const [slowDaysText, setSlowDaysText] = useState(
-    String(settings.slowStockThresholdDays)
+    String(effectiveSlowStockDays)
   );
   const [minMarginText, setMinMarginText] = useState(
-    String(settings.minProfitMarginPct)
+    String(effectiveMinProfitMarginPct)
   );
   const [taxCode, setTaxCode] = useState('');
   const [notifyZalo, setNotifyZalo] = useState(true);
@@ -44,13 +58,13 @@ export function S37BusinessSettingsPage() {
   const [conflictError, setConflictError] = useState<string | undefined>();
 
   useEffect(() => {
-    setThresholdText(String(settings.lowStockThresholdDays));
-    setSlowDaysText(String(settings.slowStockThresholdDays));
-    setMinMarginText(String(settings.minProfitMarginPct));
+    setThresholdText(String(effectiveLowStockDays));
+    setSlowDaysText(String(effectiveSlowStockDays));
+    setMinMarginText(String(effectiveMinProfitMarginPct));
   }, [
-    settings.lowStockThresholdDays,
-    settings.slowStockThresholdDays,
-    settings.minProfitMarginPct,
+    effectiveLowStockDays,
+    effectiveSlowStockDays,
+    effectiveMinProfitMarginPct,
     workspace.id,
   ]);
 
@@ -71,11 +85,11 @@ export function S37BusinessSettingsPage() {
   const parsedSlowDays = Number(slowDaysText);
   const parsedMinMargin = Number(minMarginText);
   const isThresholdChanged =
-    thresholdText.trim() !== String(settings.lowStockThresholdDays);
+    thresholdText.trim() !== String(effectiveLowStockDays);
   const isSlowDaysChanged =
-    slowDaysText.trim() !== String(settings.slowStockThresholdDays);
+    slowDaysText.trim() !== String(effectiveSlowStockDays);
   const isMinMarginChanged =
-    minMarginText.trim() !== String(settings.minProfitMarginPct);
+    minMarginText.trim() !== String(effectiveMinProfitMarginPct);
   const hasAnyThresholdChange =
     isThresholdChanged || isSlowDaysChanged || isMinMarginChanged;
 
@@ -156,9 +170,9 @@ export function S37BusinessSettingsPage() {
   };
 
   const handleResetFields = () => {
-    setThresholdText(String(settings.lowStockThresholdDays));
-    setSlowDaysText(String(settings.slowStockThresholdDays));
-    setMinMarginText(String(settings.minProfitMarginPct));
+    setThresholdText(String(effectiveLowStockDays));
+    setSlowDaysText(String(effectiveSlowStockDays));
+    setMinMarginText(String(effectiveMinProfitMarginPct));
     setThresholdError(undefined);
     setSlowDaysError(undefined);
     setMinMarginError(undefined);
@@ -462,21 +476,21 @@ export function S37BusinessSettingsPage() {
               {isThresholdChanged && (
                 <p className="text-ui text-ink num">
                   Ngưỡng cảnh báo sắp hết hàng sẽ đổi từ{' '}
-                  <strong>{settings.lowStockThresholdDays} ngày</strong> thành{' '}
+                  <strong>{effectiveLowStockDays} ngày</strong> thành{' '}
                   <strong>{Math.round(parsedThreshold)} ngày bán</strong>.
                 </p>
               )}
               {isSlowDaysChanged && (
                 <p className="text-ui text-ink num">
                   Ngưỡng cảnh báo hàng tồn chậm sẽ đổi từ{' '}
-                  <strong>{settings.slowStockThresholdDays} ngày</strong> thành{' '}
+                  <strong>{effectiveSlowStockDays} ngày</strong> thành{' '}
                   <strong>{Math.round(parsedSlowDays)} ngày</strong>.
                 </p>
               )}
               {isMinMarginChanged && (
                 <p className="text-ui text-ink num">
                   Biên lãi tối thiểu khi xả hàng sẽ đổi từ{' '}
-                  <strong>{settings.minProfitMarginPct}%</strong> thành{' '}
+                  <strong>{effectiveMinProfitMarginPct}%</strong> thành{' '}
                   <strong>{parsedMinMargin}%</strong>.
                 </p>
               )}

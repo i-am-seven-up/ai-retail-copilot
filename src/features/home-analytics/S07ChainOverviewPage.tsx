@@ -21,6 +21,7 @@ import {
   formatVnd,
   selectActiveUser,
   selectActiveWorkspace,
+  selectLockedBranchId,
   selectScopedBranches,
   selectScopedFinance,
   selectScopedSkus,
@@ -44,7 +45,9 @@ export function S07ChainOverviewPage() {
   const workspace = selectActiveWorkspace(state);
   const pushToast = state.pushToast;
 
-  if (!user.permissions.canViewFinance) {
+  const lockedBranchId = selectLockedBranchId(state);
+
+  if (!user.permissions.canViewFinance || lockedBranchId) {
     return (
       <EmptyState
         kind="no-permission"

@@ -38,7 +38,8 @@ export function S14LoginPage() {
   const hasValidInvite = Boolean(
     invitation && invitation.status === 'valid' && !linkedRevoked
   );
-  const isReauth = paramMode === 'reauth' || state.authStage === 'expired';
+  const isReauth =
+    !inviteId && (paramMode === 'reauth' || state.authStage === 'expired');
   const initialView: 'login' | 'picker' =
     paramMode === 'wrong-account' || paramMode === 'picker'
       ? 'picker'
@@ -78,14 +79,14 @@ export function S14LoginPage() {
   };
 
   const handleZaloLogin = () => {
+    if (inviteId) {
+      const ok = acceptInvitationViaZalo(inviteId);
+      navigate(ok ? '/home' : `/invite/${encodeURIComponent(inviteId)}`);
+      return;
+    }
     if (isReauth) {
       reauthenticate();
       navigate(state.returnToPath ?? '/account/preferences');
-      return;
-    }
-    if (invitation) {
-      const ok = acceptInvitationViaZalo(invitation.id);
-      navigate(ok ? '/home' : `/invite/${invitation.id}`);
       return;
     }
     loginWithRole('tuan');
@@ -99,14 +100,14 @@ export function S14LoginPage() {
       setOtpError('Vui lòng nhập đủ 6 chữ số xác thực');
       return;
     }
+    if (inviteId) {
+      const ok = acceptInvitationViaZalo(inviteId);
+      navigate(ok ? '/home' : `/invite/${encodeURIComponent(inviteId)}`);
+      return;
+    }
     if (isReauth) {
       reauthenticate();
       navigate(state.returnToPath ?? '/account/preferences');
-      return;
-    }
-    if (invitation) {
-      const ok = acceptInvitationViaZalo(invitation.id);
-      navigate(ok ? '/home' : `/invite/${invitation.id}`);
       return;
     }
     navigate('/onboarding/workspace');

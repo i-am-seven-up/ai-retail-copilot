@@ -6,6 +6,7 @@ import { Button } from '../../components/Button';
 import {
   selectActiveBranchLabel,
   selectActiveWorkspace,
+  selectLockedBranchId,
   selectScopedBranches,
 } from '../../data/selectors';
 import { useDemo } from '../../store/useDemo';
@@ -21,25 +22,30 @@ export function S17ScopeDialog() {
   const workspace = selectActiveWorkspace(state);
   const branches = selectScopedBranches(state);
   const currentBranchLabel = selectActiveBranchLabel(state);
+  const lockedBranchId = selectLockedBranchId(state);
 
   const [draftBranchId, setDraftBranchId] = useState<string | 'all'>(
-    state.selectedBranchId
+    lockedBranchId ?? state.selectedBranchId
   );
   const [query, setQuery] = useState('');
   const [showAllBranches, setShowAllBranches] = useState(false);
 
   if (activeOverlay?.type !== 'scope-switcher') return null;
 
-  if (!workspace.supportsMultiBranchScope) {
+  if (!workspace.supportsMultiBranchScope || lockedBranchId) {
     return (
       <Dialog
         open
         onOpenChange={(open) => {
           if (!open) closeOverlay();
         }}
-        eyebrow="BẢN MẪU"
+        eyebrow={lockedBranchId ? 'PHẠM VI ĐƯỢC MỜI' : 'BẢN MẪU'}
         title="Chuyển phạm vi cửa hàng"
-        description={`${workspace.name} hiện có 1 cửa hàng mẫu (${currentBranchLabel}) trong bản demo. Không hiển thị dữ liệu của cửa hàng khác.`}
+        description={
+          lockedBranchId
+            ? `Tài khoản được mời chỉ được xem dữ liệu trong phạm vi ${workspace.name} · ${currentBranchLabel}. Không thể mở rộng sang toàn chuỗi hoặc chi nhánh khác.`
+            : `${workspace.name} hiện có 1 cửa hàng mẫu (${currentBranchLabel}) trong bản demo. Không hiển thị dữ liệu của cửa hàng khác.`
+        }
         maxWidth="sm"
         footer={
           <Button variant="secondary" onClick={closeOverlay}>

@@ -223,6 +223,9 @@ test('Flow 04 — Hưng chain overview, Biên Hòa P&L, transfer PLAN-202, appro
   await expect(page.locator('main')).toContainText('Chuỗi lãi 412,8 tr ₫ tháng 11');
   await page.getByRole('button', { name: 'Xem vì sao' }).click();
   await expect(page).toHaveURL(/#\/analytics\/branches\/br-hung-bh$/);
+  await expect(
+    page.getByRole('heading', { name: 'Chẩn đoán chi nhánh' })
+  ).toBeVisible();
 
   const bhTextFromHome = await page.locator('main').innerText();
   for (const val of ['412', '268', '72', '68', '37', '−33']) {
@@ -254,6 +257,9 @@ test('Flow 04 — Hưng chain overview, Biên Hòa P&L, transfer PLAN-202, appro
     .getByRole('button', { name: /CN Biên Hòa.*−33 tr ₫/ })
     .click();
   await expect(page).toHaveURL(/#\/analytics\/branches\/br-hung-bh$/);
+  await expect(
+    page.getByRole('heading', { name: 'Chẩn đoán chi nhánh' })
+  ).toBeVisible();
   const bhText = await page.locator('main').innerText();
   for (const val of ['412', '268', '72', '68', '37', '−33']) {
     expect(bhText).toContain(val);
@@ -417,6 +423,9 @@ test('Flow 06 — BI forecast, scenario comparison A vs B & PLAN-201 draft', asy
 
   await page.getByRole('button', { name: 'So sánh kịch bản' }).click();
   await expect(page).toHaveURL(/#\/actions\/scenarios$/);
+  await expect(
+    page.getByRole('heading', { name: 'So sánh kịch bản' })
+  ).toBeVisible();
 
   const scText = await page.locator('main').innerText();
   expect(scText).toContain('A · 10 hộp');

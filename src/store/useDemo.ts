@@ -7,6 +7,7 @@ import {
   computeFinance,
   formatTr,
   formatVnd,
+  normalizeBusinessSettings,
   selectActiveUser,
   selectActiveWorkspace,
   selectScopedBranches,
@@ -126,7 +127,7 @@ export interface DemoStoreState extends SeedData {
   triggerSessionExpiry: (returnPath: string) => void;
   reauthenticate: () => void;
   createOnboardingWorkspace: (name: string) => 'duplicate' | 'created';
-  connectOnboardingSource: (sourceKey: DataSource['key']) => void;
+  connectOnboardingSource: (sourceKey: DataSource['key']) => boolean;
   acceptInvitationViaZalo: (inviteId: string) => boolean;
 
   // Data Ops
@@ -222,18 +223,30 @@ export const useDemo = create<DemoStoreState>()(
       switchRole: (roleId) => {
         const persona = get().personas.find((p) => p.id === roleId);
         if (!persona) return;
-        const wsChanged = persona.workspaceId !== get().activeWorkspaceId;
+        const identityChanged =
+          roleId !== get().activeRoleId ||
+          persona.workspaceId !== get().activeWorkspaceId ||
+          get().invitedSession !== null;
         set({
           activeRoleId: roleId,
           activeWorkspaceId: persona.workspaceId,
           selectedBranchId: persona.defaultBranchId,
           invitedSession: null,
           activeOverlay: null,
-          toasts: wsChanged ? [] : get().toasts,
+          toasts: identityChanged ? [] : get().toasts,
         });
       },
 
       setBranchScope: (branchId) => {
+        const invited = get().invitedSession;
+        if (
+          invited &&
+          invited.workspaceId === get().activeWorkspaceId &&
+          invited.branchId !== 'all'
+        ) {
+          set({ selectedBranchId: invited.branchId });
+          return;
+        }
         set({ selectedBranchId: branchId });
       },
 
@@ -270,15 +283,21 @@ export const useDemo = create<DemoStoreState>()(
       loginWithRole: (roleId) => {
         const persona = get().personas.find((p) => p.id === roleId);
         if (!persona) return;
-        const wsChanged = persona.workspaceId !== get().activeWorkspaceId;
+        const identityChanged =
+          roleId !== get().activeRoleId ||
+          persona.workspaceId !== get().activeWorkspaceId ||
+          get().invitedSession !== null;
         set({
           activeRoleId: roleId,
           activeWorkspaceId: persona.workspaceId,
           selectedBranchId: persona.defaultBranchId,
           invitedSession: null,
           authStage: 'authenticated',
+          activeQaFaults: get().activeQaFaults.filter(
+            (f) => f !== 'session_expired'
+          ),
           activeOverlay: null,
-          toasts: wsChanged ? [] : get().toasts,
+          toasts: identityChanged ? [] : get().toasts,
         });
       },
 
@@ -311,22 +330,34 @@ export const useDemo = create<DemoStoreState>()(
         if (!normalized || existingNames.includes(normalized)) {
           return 'duplicate';
         }
-        const wsChanged = get().activeWorkspaceId !== 'ws-tuan';
+        const identityChanged =
+          get().activeRoleId !== 'tuan' ||
+          get().activeWorkspaceId !== 'ws-tuan' ||
+          get().invitedSession !== null;
         set({
           customWorkspaces: [...get().customWorkspaces, name.trim()],
           activeRoleId: 'tuan',
           activeWorkspaceId: 'ws-tuan',
           selectedBranchId: 'all',
           invitedSession: null,
-          toasts: wsChanged ? [] : get().toasts,
+          toasts: identityChanged ? [] : get().toasts,
         });
         return 'created';
       },
 
       connectOnboardingSource: (sourceKey) => {
-        const wsId = get().activeWorkspaceId;
+        const state = get();
+        const user = selectActiveUser(state);
+        if (!user.permissions.canManageData) {
+          get().pushToast(
+            'Bạn không có quyền kết nối nguồn dữ liệu của cửa hàng',
+            'danger'
+          );
+          return false;
+        }
+        const wsId = state.activeWorkspaceId;
         set({
-          sources: get().sources.map((src) =>
+          sources: state.sources.map((src) =>
             src.workspaceId === wsId && src.key === sourceKey
               ? {
                   ...src,
@@ -337,6 +368,7 @@ export const useDemo = create<DemoStoreState>()(
               : src
           ),
         });
+        return true;
       },
 
       acceptInvitationViaZalo: (inviteId) => {
@@ -368,7 +400,11 @@ export const useDemo = create<DemoStoreState>()(
           (b) => b.workspaceId === inv.workspaceId
         );
         const matchedBranch =
-          wsBranches.find((b) => b.name === inv.branchLabel) ?? wsBranches[0];
+          wsBranches.find(
+            (b) =>
+              b.name === inv.branchLabel ||
+              b.name.endsWith(inv.branchLabel)
+          ) ?? wsBranches[0];
         const resolvedBranchId: string | 'all' =
           inv.id === 'inv-binh-an'
             ? targetPersona.defaultBranchId
@@ -388,15 +424,17 @@ export const useDemo = create<DemoStoreState>()(
               permissions: rolePermissions,
             };
 
-        const wsChanged = inv.workspaceId !== get().activeWorkspaceId;
         set({
           activeRoleId: targetPersona.id,
           activeWorkspaceId: inv.workspaceId,
           selectedBranchId: resolvedBranchId,
           invitedSession: nextInvitedSession,
           authStage: 'authenticated',
+          activeQaFaults: get().activeQaFaults.filter(
+            (f) => f !== 'session_expired'
+          ),
           activeOverlay: null,
-          toasts: wsChanged ? [] : get().toasts,
+          toasts: [],
           members: get().members.map((m) =>
             m.inviteId === inviteId
               ? { ...m, status: 'active', expiresLabel: undefined }
@@ -656,7 +694,15 @@ export const useDemo = create<DemoStoreState>()(
         if (!target) return;
         const assigneeName =
           state.personas.find((p) => p.id === target.assigneeId)?.name ??
-          user.name;
+          target.assigneeId;
+        if (user.id !== target.assigneeId) {
+          get().pushToast(
+            `Chỉ ${assigneeName} (người phụ trách) mới có thể xác nhận nhận việc ${target.code}`,
+            'warning'
+          );
+          return;
+        }
+        const actorName = user.name;
         set({
           tasks: state.tasks.map((t) => {
             if (
@@ -669,13 +715,13 @@ export const useDemo = create<DemoStoreState>()(
             return {
               ...t,
               acknowledgedAt: DEMO_SHORT_TIME,
-              acknowledgedBy: assigneeName,
+              acknowledgedBy: actorName,
               history: [
                 ...t.history,
                 {
                   id: nextId('thist'),
                   time: DEMO_SHORT_TIME,
-                  actor: assigneeName,
+                  actor: actorName,
                   action: 'Đã xác nhận nhận việc',
                 },
               ],
@@ -683,7 +729,7 @@ export const useDemo = create<DemoStoreState>()(
           }),
         });
         get().pushToast(
-          `Đã ghi nhận ${assigneeName} nhận việc ${target.code}`,
+          `Đã ghi nhận ${actorName} nhận việc ${target.code}`,
           'brand'
         );
       },
@@ -880,23 +926,25 @@ export const useDemo = create<DemoStoreState>()(
         }
         const user = selectActiveUser(state);
         set({
-          businessSettings: state.businessSettings.map((b) =>
-            b.workspaceId === state.activeWorkspaceId
-              ? {
-                  ...b,
-                  lowStockThresholdDays: Math.round(days),
-                  slowStockThresholdDays:
-                    slowDays !== undefined
-                      ? Math.round(slowDays)
-                      : b.slowStockThresholdDays,
-                  minProfitMarginPct:
-                    minMargin !== undefined ? minMargin : b.minProfitMarginPct,
-                  policyVersion: b.policyVersion + 1,
-                  updatedAt: '03/12/2026',
-                  updatedBy: user.name,
-                }
-              : b
-          ),
+          businessSettings: state.businessSettings.map((b) => {
+            if (b.workspaceId !== state.activeWorkspaceId) return b;
+            const normalized = normalizeBusinessSettings(b, b.workspaceId);
+            return {
+              ...normalized,
+              lowStockThresholdDays: Math.round(days),
+              slowStockThresholdDays:
+                slowDays !== undefined
+                  ? Math.round(slowDays)
+                  : normalized.slowStockThresholdDays,
+              minProfitMarginPct:
+                minMargin !== undefined
+                  ? minMargin
+                  : normalized.minProfitMarginPct,
+              policyVersion: normalized.policyVersion + 1,
+              updatedAt: '03/12/2026',
+              updatedBy: user.name,
+            };
+          }),
         });
         get().pushToast('Đã lưu cài đặt doanh nghiệp', 'success');
         return { ok: true };
@@ -1425,9 +1473,33 @@ export const useDemo = create<DemoStoreState>()(
         if (typeof persisted.idSeq === 'number') {
           idCounter = Math.max(idCounter, persisted.idSeq);
         }
+        const normalizedBusinessSettings = Array.isArray(
+          persisted.businessSettings
+        )
+          ? currentState.businessSettings.map((baseItem) => {
+              const savedItem = persisted.businessSettings?.find(
+                (b) => b.workspaceId === baseItem.workspaceId
+              );
+              return savedItem
+                ? normalizeBusinessSettings(savedItem, baseItem.workspaceId)
+                : baseItem;
+            })
+          : currentState.businessSettings;
+        const nextInvitedSession =
+          persisted.invitedSession ?? currentState.invitedSession;
+        const nextWorkspaceId =
+          persisted.activeWorkspaceId ?? currentState.activeWorkspaceId;
+        const nextBranchId =
+          nextInvitedSession &&
+          nextInvitedSession.workspaceId === nextWorkspaceId &&
+          nextInvitedSession.branchId !== 'all'
+            ? nextInvitedSession.branchId
+            : (persisted.selectedBranchId ?? currentState.selectedBranchId);
         return {
           ...currentState,
           ...persisted,
+          businessSettings: normalizedBusinessSettings,
+          selectedBranchId: nextBranchId,
           activeOverlay: null,
           toasts: [],
         };

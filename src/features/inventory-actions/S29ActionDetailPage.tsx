@@ -488,7 +488,7 @@ export function S29ActionDetailPage() {
             >
               Xác nhận kiểm đếm
             </Button>
-            {!isAcknowledged && (
+            {!isAcknowledged && activeUser.id === currentTask.assigneeId && (
               <Button
                 variant="secondary"
                 onClick={() => setAcceptModalOpen(true)}
@@ -556,7 +556,7 @@ export function S29ActionDetailPage() {
         onOpenChange={setAcceptModalOpen}
         eyebrow={`${currentTask.code} · ${currentTask.branchLabel.toUpperCase()}`}
         title="Xác nhận đã nhận việc"
-        description={`${assigneeName} xác nhận đã nhận việc ${currentTask.title.toLowerCase()}. Việc vẫn chưa hoàn tất và chưa có số đếm thực tế.`}
+        description={`${activeUser.name} xác nhận đã nhận việc ${currentTask.title.toLowerCase()}. Việc vẫn chưa hoàn tất và chưa có số đếm thực tế.`}
         footer={
           <>
             <Button

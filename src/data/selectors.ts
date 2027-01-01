@@ -123,6 +123,17 @@ export function computeChannelFinance(
   return computeFinance(filtered);
 }
 
+export function selectLockedBranchId(state: DemoReadableState): string | null {
+  if (
+    state.invitedSession &&
+    state.invitedSession.workspaceId === state.activeWorkspaceId &&
+    state.invitedSession.branchId !== 'all'
+  ) {
+    return state.invitedSession.branchId;
+  }
+  return null;
+}
+
 export function selectActiveUser(state: DemoReadableState): UserPersona {
   const base =
     state.personas.find((p) => p.id === state.activeRoleId) ?? state.personas[0];
@@ -136,6 +147,7 @@ export function selectActiveUser(state: DemoReadableState): UserPersona {
       roleLabel: state.invitedSession.roleLabel,
       maskedPhone: state.invitedSession.maskedPhone,
       workspaceId: state.invitedSession.workspaceId,
+      defaultBranchId: state.invitedSession.branchId,
       permissions: state.invitedSession.permissions,
     };
   }
@@ -150,16 +162,22 @@ export function selectActiveWorkspace(state: DemoReadableState): Workspace {
 }
 
 export function selectScopedBranches(state: DemoReadableState): Branch[] {
-  return state.branches.filter((b) => b.workspaceId === state.activeWorkspaceId);
+  const lockedBranchId = selectLockedBranchId(state);
+  return state.branches.filter(
+    (b) =>
+      b.workspaceId === state.activeWorkspaceId &&
+      (!lockedBranchId || b.id === lockedBranchId)
+  );
 }
 
 export function selectActiveBranchLabel(state: DemoReadableState): string {
   const ws = selectActiveWorkspace(state);
-  if (state.selectedBranchId === 'all') {
+  const effectiveBranchId = selectLockedBranchId(state) ?? state.selectedBranchId;
+  if (effectiveBranchId === 'all') {
     return ws.branchCountLabel;
   }
   const branch = state.branches.find(
-    (b) => b.id === state.selectedBranchId && b.workspaceId === state.activeWorkspaceId
+    (b) => b.id === effectiveBranchId && b.workspaceId === state.activeWorkspaceId
   );
   return branch ? branch.name : ws.branchCountLabel;
 }
@@ -169,7 +187,16 @@ export function selectScopedFinance(
   period?: PeriodKey,
   branchOverride?: string | 'all'
 ): FinanceRecord[] {
-  const branchFilter = branchOverride ?? state.selectedBranchId;
+  const lockedBranchId = selectLockedBranchId(state);
+  if (
+    lockedBranchId &&
+    branchOverride &&
+    branchOverride !== 'all' &&
+    branchOverride !== lockedBranchId
+  ) {
+    return [];
+  }
+  const branchFilter = lockedBranchId ?? branchOverride ?? state.selectedBranchId;
   return state.financeRecords.filter((rec) => {
     if (rec.workspaceId !== state.activeWorkspaceId) return false;
     if (period && rec.period !== period) return false;
@@ -180,13 +207,17 @@ export function selectScopedFinance(
 
 export function selectScopedSkus(state: DemoReadableState): ProductSku[] {
   const missingCogs = state.activeQaFaults.includes('missing_cogs');
+  const lockedBranchId = selectLockedBranchId(state);
   return state.skus
     .filter((s) => s.workspaceId === state.activeWorkspaceId)
     .map((sku, idx) => {
+      const scopedStock = lockedBranchId
+        ? { [lockedBranchId]: sku.branchStock[lockedBranchId] ?? 0 }
+        : sku.branchStock;
       if (missingCogs && idx === 0) {
-        return { ...sku, unitCostVnd: null };
+        return { ...sku, branchStock: scopedStock, unitCostVnd: null };
       }
-      return sku;
+      return lockedBranchId ? { ...sku, branchStock: scopedStock } : sku;
     });
 }
 
@@ -208,31 +239,53 @@ export function selectSkuByParam(
   return skus.find((s) => s.id === idOrCode || s.code === idOrCode);
 }
 
+function getLockedBranchName(state: DemoReadableState): string | null {
+  const lockedBranchId = selectLockedBranchId(state);
+  if (!lockedBranchId) return null;
+  const branch = state.branches.find(
+    (b) => b.id === lockedBranchId && b.workspaceId === state.activeWorkspaceId
+  );
+  return branch?.name ?? null;
+}
+
 export function selectScopedProposals(state: DemoReadableState): Proposal[] {
-  return state.proposals.filter((p) => p.workspaceId === state.activeWorkspaceId);
+  const lockedBranchName = getLockedBranchName(state);
+  return state.proposals.filter((p) => {
+    if (p.workspaceId !== state.activeWorkspaceId) return false;
+    if (lockedBranchName) {
+      return p.branchLabel === lockedBranchName;
+    }
+    return true;
+  });
 }
 
 export function selectProposalById(
   state: DemoReadableState,
   id: string
 ): Proposal | undefined {
-  return state.proposals.find(
-    (p) => p.workspaceId === state.activeWorkspaceId && p.id === id
-  );
+  return selectScopedProposals(state).find((p) => p.id === id);
 }
 
 export function selectScopedTasks(state: DemoReadableState): ActionTask[] {
-  return state.tasks.filter((t) => t.workspaceId === state.activeWorkspaceId);
+  const lockedBranchName = getLockedBranchName(state);
+  return state.tasks.filter((t) => {
+    if (t.workspaceId !== state.activeWorkspaceId) return false;
+    if (lockedBranchName) {
+      return (
+        t.branchLabel === lockedBranchName ||
+        t.branchLabel === selectActiveWorkspace(state).name
+      );
+    }
+    return true;
+  });
 }
 
 export function selectActionByParam(
   state: DemoReadableState,
   idOrCode: string
 ): ActionTask | undefined {
-  return state.tasks.find(
-    (t) =>
-      t.workspaceId === state.activeWorkspaceId &&
-      (t.id === idOrCode || t.code === idOrCode)
+  return selectScopedTasks(state).find(
+    (t) => t.id === idOrCode || t.code === idOrCode
   );
 }
 
@@ -274,11 +327,21 @@ export function selectScopedSkuPairs(state: DemoReadableState): SkuPair[] {
 }
 
 export function selectScopedShifts(state: DemoReadableState): ShiftReport[] {
-  return state.shifts.filter((s) => s.workspaceId === state.activeWorkspaceId);
+  const lockedBranchId = selectLockedBranchId(state);
+  return state.shifts.filter(
+    (s) =>
+      s.workspaceId === state.activeWorkspaceId &&
+      (!lockedBranchId || s.branchId === lockedBranchId)
+  );
 }
 
 export function selectScopedReports(state: DemoReadableState): ReportSnapshot[] {
-  return state.reports.filter((r) => r.workspaceId === state.activeWorkspaceId);
+  const lockedBranchName = getLockedBranchName(state);
+  return state.reports.filter(
+    (r) =>
+      r.workspaceId === state.activeWorkspaceId &&
+      (!lockedBranchName || r.scopeLabel.includes(lockedBranchName))
+  );
 }
 
 export function selectScopedActivities(state: DemoReadableState): ActivityItem[] {
@@ -307,14 +370,52 @@ export function selectScopedMembers(state: DemoReadableState): WorkspaceMember[]
   return state.members.filter((m) => m.workspaceId === state.activeWorkspaceId);
 }
 
+export function normalizeBusinessSettings(
+  raw: Partial<BusinessSettings> | undefined,
+  workspaceId: WorkspaceId
+): BusinessSettings {
+  const defaultLowStock = workspaceId === 'ws-binh-an' ? 3 : 7;
+  const defaultMinMargin = workspaceId === 'ws-binh-an' ? 12 : 15;
+  return {
+    workspaceId,
+    lowStockThresholdDays:
+      typeof raw?.lowStockThresholdDays === 'number' &&
+      Number.isFinite(raw.lowStockThresholdDays)
+        ? raw.lowStockThresholdDays
+        : defaultLowStock,
+    slowStockThresholdDays:
+      typeof raw?.slowStockThresholdDays === 'number' &&
+      Number.isFinite(raw.slowStockThresholdDays)
+        ? raw.slowStockThresholdDays
+        : 45,
+    minProfitMarginPct:
+      typeof raw?.minProfitMarginPct === 'number' &&
+      Number.isFinite(raw.minProfitMarginPct)
+        ? raw.minProfitMarginPct
+        : defaultMinMargin,
+    policyVersion:
+      typeof raw?.policyVersion === 'number' &&
+      Number.isFinite(raw.policyVersion)
+        ? raw.policyVersion
+        : 1,
+    updatedAt: raw?.updatedAt ?? '01/12/2026',
+    updatedBy: raw?.updatedBy ?? 'Hệ thống',
+    slowMovingCount:
+      typeof raw?.slowMovingCount === 'number' &&
+      Number.isFinite(raw.slowMovingCount)
+        ? raw.slowMovingCount
+        : 3,
+  };
+}
+
 export function selectActiveBusinessSettings(
   state: DemoReadableState
 ): BusinessSettings {
-  return (
+  const found =
     state.businessSettings.find(
       (b) => b.workspaceId === state.activeWorkspaceId
-    ) ?? state.businessSettings[0]
-  );
+    ) ?? state.businessSettings[0];
+  return normalizeBusinessSettings(found, found?.workspaceId ?? state.activeWorkspaceId);
 }
 
 export function selectScopedCopilotThreads(

@@ -386,6 +386,8 @@ async function crawlContainerControls(
   baseSnap: string,
   options?: {
     expectedText?: string;
+    expectedTexts?: string[];
+    expectedHeading?: string;
     skipLabels?: string[];
     clickLastLabels?: string[];
     clickLastPrefixes?: string[];
@@ -401,8 +403,18 @@ async function crawlContainerControls(
   await restoreAndReloadRoute(page, baseSnap, route, options?.preNavRoute);
 
   const container = page.locator(containerSelector);
+  if (options?.expectedHeading) {
+    await expect(
+      container.getByRole('heading', { name: options.expectedHeading })
+    ).toBeVisible();
+  }
   if (options?.expectedText) {
     await expect(container).toContainText(options.expectedText);
+  }
+  if (options?.expectedTexts) {
+    for (const txt of options.expectedTexts) {
+      await expect(container).toContainText(txt);
+    }
   }
   const ordered = await listVisibleControls(container, options);
   let needsReset = false;
@@ -674,7 +686,12 @@ test('All Hưng & Khánh routes respond with zero dead clicks', async ({
   await switchRoleViaToolbar(page, 'Khánh');
   const khanhSnap = await snapshotStorage(page);
 
-  const khanhRoutes: { route: string; expectedText: string }[] = [
+  const khanhRoutes: {
+    route: string;
+    expectedText?: string;
+    expectedHeading?: string;
+    expectedTexts?: string[];
+  }[] = [
     { route: '/home', expectedText: '2 việc cần xử lý' },
     { route: '/data/sources', expectedText: 'Nguồn dữ liệu' },
     { route: '/data/quality', expectedText: 'Chất lượng dữ liệu' },
@@ -682,14 +699,25 @@ test('All Hưng & Khánh routes respond with zero dead clicks', async ({
     { route: '/activity', expectedText: 'Thông báo và hoạt động' },
     { route: '/sync/sku-mapper', expectedText: 'Khớp mã hàng giữa các kênh' },
     { route: '/actions', expectedText: 'Theo dõi hành động' },
-    { route: '/actions/ACT-104', expectedText: 'SER-C30' },
+    {
+      route: '/actions/ACT-104',
+      expectedHeading: 'Chi tiết việc đã giao',
+      expectedTexts: [
+        'Kiểm tra tồn SER-C30 tại CN Biên Hòa',
+        'ACT-104',
+        'SER-C30',
+        '20 hộp',
+      ],
+    },
     { route: '/help', expectedText: 'Trợ giúp' },
   ];
 
   for (const item of khanhRoutes) {
-    const { route, expectedText } = item;
+    const { route, expectedText, expectedHeading, expectedTexts } = item;
     await crawlContainerControls(page, 'Khánh', route, 'main', khanhSnap, {
       expectedText,
+      expectedHeading,
+      expectedTexts,
       preNavRoute: route === '/help' ? '/settings/health' : undefined,
       clickLastLabels: route === '/help' ? ['Kết nối dữ liệu'] : undefined,
     });

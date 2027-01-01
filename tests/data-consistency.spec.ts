@@ -502,6 +502,20 @@ test('Mai financial & unit-cost guardrails across allowed and blocked routes', a
     await expect(dialog).toBeHidden();
   };
 
+  const checkExpectedToast = async (
+    context: string,
+    expectedText: string,
+    trigger: () => Promise<void>
+  ) => {
+    await trigger();
+    const toast = page
+      .getByRole('status')
+      .filter({ hasText: expectedText })
+      .last();
+    await expect(toast, `Mai ${context} toast not visible`).toBeVisible();
+    assertNoMaiLeak(await toast.innerText(), context);
+  };
+
   // Reachable shell & page overlays for Mai must also stay free of finance/cost leaks
   await gotoHash(page, '/home');
   await checkDialogOverlay('header scope switcher', () =>
@@ -529,6 +543,14 @@ test('Mai financial & unit-cost guardrails across allowed and blocked routes', a
       .click()
   );
 
+  await gotoHash(page, '/inventory');
+  await checkDialogOverlay('/inventory forecast modal', () =>
+    page.locator('main').getByRole('button', { name: 'Dự báo nhu cầu' }).click()
+  );
+  await checkDialogOverlay('/inventory transfer modal', () =>
+    page.locator('main').getByRole('button', { name: 'Chuyển kho' }).click()
+  );
+
   await gotoHash(page, '/inventory/sku/SUA-BOT-2');
   await checkDialogOverlay('SKU SUA-BOT-2 evidence drawer', () =>
     page
@@ -548,6 +570,9 @@ test('Mai financial & unit-cost guardrails across allowed and blocked routes', a
       .getByRole('button', { name: 'Thông tin đã lưu' })
       .click()
   );
+  await checkDialogOverlay('SKU SUA-BOT-2 mapping modal', () =>
+    page.locator('main').getByRole('button', { name: 'Xem ánh xạ' }).click()
+  );
 
   await gotoHash(page, '/inventory/sku/BIM-M');
   await checkDialogOverlay('SKU BIM-M evidence drawer', () =>
@@ -556,15 +581,94 @@ test('Mai financial & unit-cost guardrails across allowed and blocked routes', a
       .getByRole('button', { name: 'Xem bằng chứng nguồn' })
       .click()
   );
+  await checkDialogOverlay('SKU BIM-M forecast modal', () =>
+    page
+      .locator('main')
+      .getByRole('button', { name: 'Dự báo nhu cầu' })
+      .click()
+  );
+  await checkDialogOverlay('SKU BIM-M saved modal', () =>
+    page
+      .locator('main')
+      .getByRole('button', { name: 'Thông tin đã lưu' })
+      .click()
+  );
+  await checkDialogOverlay('SKU BIM-M mapping modal', () =>
+    page.locator('main').getByRole('button', { name: 'Xem ánh xạ' }).click()
+  );
+
+  await gotoHash(page, '/tasks');
+  await checkDialogOverlay('/tasks evidence drawer', () =>
+    page
+      .locator('main')
+      .getByRole('button', { name: 'Xem bằng chứng nguồn' })
+      .click()
+  );
 
   await gotoHash(page, '/shifts/current');
-  await checkDialogOverlay('/shifts/current draft modal', () =>
-    page.locator('main').getByRole('button', { name: 'Bản nháp ca' }).click()
+  await checkDialogOverlay('/shifts/current overview modal', () =>
+    page
+      .locator('main')
+      .getByRole('button', { name: 'Xem tổng quan cửa hàng' })
+      .click()
+  );
+  await checkExpectedToast(
+    '/shifts/current draft open toast',
+    'Đã lưu bản nháp ca làm việc',
+    () => page.locator('main').getByRole('button', { name: 'Bản nháp ca' }).click()
+  );
+  const shiftDraftDialog = page.getByRole('dialog');
+  await expect(shiftDraftDialog).toBeVisible();
+  assertNoMaiLeak(await shiftDraftDialog.innerText(), '/shifts/current draft modal');
+  await checkExpectedToast(
+    '/shifts/current draft save toast',
+    'Đã lưu bản nháp ca làm việc',
+    () =>
+      shiftDraftDialog.getByRole('button', { name: 'Lưu ghi chú nháp' }).click()
+  );
+  await expect(shiftDraftDialog).toBeHidden();
+  await checkExpectedToast(
+    '/shifts/current send Zalo toast',
+    'Đã gửi Báo cáo Ca 1 lên Nhóm Zalo Quản lý (mô phỏng)',
+    () =>
+      page
+        .locator('main')
+        .getByRole('button', {
+          name: 'Gửi Báo cáo Ca đã xác thực lên Nhóm Zalo Quản lý',
+        })
+        .click()
   );
 
   await gotoHash(page, '/shifts/history');
   await checkDialogOverlay('/shifts/history handover modal', () =>
     page.locator('main').getByRole('button', { name: 'Nhận bàn giao' }).click()
+  );
+  await page.locator('main').getByRole('button', { name: 'Nhận bàn giao' }).click();
+  await checkExpectedToast(
+    '/shifts/history accept handover toast',
+    'Đã nhận bàn giao Ca 2',
+    () =>
+      page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Xác nhận nhận bàn giao' })
+        .click()
+  );
+
+  await gotoHash(page, '/account/preferences');
+  await page.locator('main').getByRole('button', { name: 'Lớn 16px' }).click();
+  await page.getByTestId('t2-sidebar').getByRole('button', { name: 'Hôm nay' }).click();
+  const unsavedDialog = page.getByRole('dialog');
+  await expect(unsavedDialog).toBeVisible();
+  assertNoMaiLeak(
+    await unsavedDialog.innerText(),
+    '/account/preferences unsaved changes modal'
+  );
+  await unsavedDialog.getByRole('button', { name: 'Ở lại' }).click();
+  await expect(unsavedDialog).toBeHidden();
+  await checkExpectedToast(
+    '/account/preferences save toast',
+    'Đã lưu tùy chọn cá nhân',
+    () => page.locator('main').getByRole('button', { name: 'Lưu thay đổi' }).click()
   );
 
   await gotoHash(page, '/actions/ACT-104');
@@ -574,8 +678,24 @@ test('Mai financial & unit-cost guardrails across allowed and blocked routes', a
       .getByRole('button', { name: 'Xem bằng chứng nguồn' })
       .click()
   );
+  await checkDialogOverlay('ACT-104 adjustment modal', () =>
+    page
+      .locator('main')
+      .getByRole('button', { name: 'Yêu cầu điều chỉnh' })
+      .click()
+  );
   await checkDialogOverlay('ACT-104 accept modal', () =>
     page.locator('main').getByRole('button', { name: 'Nhận việc' }).click()
+  );
+  await page.locator('main').getByRole('button', { name: 'Nhận việc' }).click();
+  await checkExpectedToast(
+    'ACT-104 acknowledge toast',
+    'Đã ghi nhận Mai nhận việc ACT-104',
+    () =>
+      page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Xác nhận nhận việc' })
+        .click()
   );
   await checkDialogOverlay('ACT-104 count modal', () =>
     page
@@ -584,12 +704,25 @@ test('Mai financial & unit-cost guardrails across allowed and blocked routes', a
       .click()
   );
 
-  // Confirm count -> "Kiểm tra tình trạng nguồn" routes to /settings/health and hits Mai's guard
+  // Confirm count -> check status toast & banner, then /actions evidence drawer, then /settings/health guard
   await page.locator('main').getByRole('button', { name: 'Xác nhận kiểm đếm' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Tôi đã kiểm đếm' }).click();
+  await checkExpectedToast(
+    'ACT-104 count toast',
+    'Đã ghi nhận kết quả kiểm đếm · Chờ bằng chứng',
+    () =>
+      page.getByRole('dialog').getByRole('button', { name: 'Tôi đã kiểm đếm' }).click()
+  );
   for (const statusText of await page.getByRole('status').allInnerTexts()) {
     assertNoMaiLeak(statusText, 'ACT-104 status notification');
   }
+  await gotoHash(page, '/actions');
+  await checkDialogOverlay('/actions evidence drawer', () =>
+    page
+      .locator('main')
+      .getByRole('button', { name: 'Xem nguồn theo dõi' })
+      .click()
+  );
+  await gotoHash(page, '/actions/ACT-104');
   await page
     .locator('main')
     .getByRole('button', { name: 'Kiểm tra tình trạng nguồn' })

@@ -8,6 +8,7 @@ import {
   formatTr,
   selectActiveUser,
   selectActiveWorkspace,
+  selectLockedBranchId,
   selectScopedBranches,
   selectScopedFinance,
 } from '../../data/selectors';
@@ -34,13 +35,15 @@ export function S13BranchDiagnosticsPage() {
   const openOverlay = state.openOverlay;
   const openProposalPreview = state.openProposalPreview;
 
-  if (!user.permissions.canViewFinance) {
+  const lockedBranchId = selectLockedBranchId(state);
+
+  if (!user.permissions.canViewFinance || (lockedBranchId && id && id !== lockedBranchId)) {
     return (
       <EmptyState
         kind="no-permission"
         eyebrow="GIỚI HẠN QUYỀN TRUY CẬP"
         title="Giới hạn quyền truy cập"
-        description="Chẩn đoán chi nhánh chứa số liệu lãi lỗ và chi phí vốn, chỉ mở cho chủ cửa hàng hoặc điều hành chuỗi."
+        description="Chẩn đoán chi nhánh chứa số liệu lãi lỗ và chi phí vốn, chỉ mở trong phạm vi chi nhánh được cấp quyền."
         primaryAction={{
           label: 'Về Hôm nay',
           onClick: () => navigate('/home'),

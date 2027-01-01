@@ -8,6 +8,7 @@ import {
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
 import {
   selectActiveUser,
@@ -41,6 +42,23 @@ export function S01ConnectSourcesPage() {
       navigate('/home');
     }
   };
+
+  if (!user.permissions.canManageData) {
+    return (
+      <div className="py-12">
+        <EmptyState
+          kind="no-permission"
+          eyebrow="GIỚI HẠN QUYỀN TRUY CẬP"
+          title="Giới hạn quyền truy cập"
+          description="Tài khoản hiện tại không có quyền kết nối hoặc quản lý nguồn dữ liệu của cửa hàng."
+          primaryAction={{
+            label: 'Về Hôm nay',
+            onClick: () => navigate('/home'),
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -197,11 +215,13 @@ export function S01ConnectSourcesPage() {
                 <Button
                   variant="secondary"
                   onClick={() => {
-                    connectOnboardingSource('sapo');
-                    pushToast(
-                      'Đã kết nối Sapo / Haravan ở chế độ chỉ đọc (mô phỏng)',
-                      'success'
-                    );
+                    if (!user.permissions.canManageData) return;
+                    if (connectOnboardingSource('sapo')) {
+                      pushToast(
+                        'Đã kết nối Sapo / Haravan ở chế độ chỉ đọc (mô phỏng)',
+                        'success'
+                      );
+                    }
                   }}
                 >
                   Chưa kết nối

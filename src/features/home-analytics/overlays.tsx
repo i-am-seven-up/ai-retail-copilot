@@ -9,8 +9,10 @@ import { ZaloIcon } from '../../components/ZaloIcon';
 import {
   computeFinance,
   formatVnd,
+  selectActiveBranchLabel,
   selectActiveUser,
   selectEvidenceById,
+  selectLockedBranchId,
   selectScopedFinance,
   selectSkuByParam,
   selectSkuStockCount,
@@ -156,11 +158,13 @@ export function S04EvidenceDrawer() {
 
   // Stock reference evidence (Mai / Khánh / Hưng / Tuấn)
   const isMai = !user.permissions.canViewFinance;
+  const lockedBranchId = selectLockedBranchId(state);
+  const activeBranchLabel = selectActiveBranchLabel(state);
   const linkedSku = evidence.skuCode
     ? selectSkuByParam(state, evidence.skuCode)
     : undefined;
   const stockCount = linkedSku
-    ? selectSkuStockCount(linkedSku, state.selectedBranchId)
+    ? selectSkuStockCount(linkedSku, lockedBranchId ?? state.selectedBranchId)
     : null;
 
   return (
@@ -201,7 +205,7 @@ export function S04EvidenceDrawer() {
     >
       <div className="space-y-4">
         <div className="text-ui text-ink-muted num">
-          {evidence.branchLabel ?? evidence.subtitle} · {evidence.sourceSystem} ·{' '}
+          {lockedBranchId ? activeBranchLabel : (evidence.branchLabel ?? evidence.subtitle)} · {evidence.sourceSystem} ·{' '}
           {evidence.syncedAt}
         </div>
 
